@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>深渊跳跃 - SCAMPER 游戏原型</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background: #0a0a1a;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            font-family: 'Microsoft YaHei', sans-serif;
+            overflow: hidden;
+        }
+        #game-container {
+            position: relative;
+            border: 2px solid #1a1a3e;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 0 40px rgba(100, 50, 255, 0.3);
+        }
+        #game-container canvas {
+            display: block;
+        }
+        /* HUD overlay */
+        #hud {
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            padding: 12px 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: linear-gradient(180deg, rgba(0,0,0,0.7) 0%, transparent 100%);
+            color: #e0e0ff;
+            font-size: 14px;
+            pointer-events: none;
+            z-index: 10;
+        }
+        #hud .stat {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        #hud .stat-value {
+            font-weight: bold;
+            color: #fff;
+            font-size: 16px;
+        }
+        /* Power bar container */
+        #power-bar-wrap {
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 200px;
+            height: 20px;
+            background: rgba(0,0,0,0.6);
+            border: 2px solid #444;
+            border-radius: 10px;
+            overflow: hidden;
+            z-index: 10;
+        }
+        #power-bar {
+            height: 100%;
+            width: 0%;
+            border-radius: 8px;
+            transition: none;
+        }
+        #power-label {
+            position: absolute;
+            bottom: 56px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: #aaa;
+            font-size: 13px;
+            z-index: 10;
+            pointer-events: none;
+        }
+        /* Messages */
+        #message {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: #fff;
+            font-size: 28px;
+            font-weight: bold;
+            text-shadow: 0 0 20px rgba(100,50,255,0.8);
+            z-index: 20;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        #message.show { opacity: 1; }
+        /* Start screen */
+        #start-screen {
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(135deg, #0a0a2e 0%, #1a0a3e 50%, #0a1a3e 100%);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 30;
+            color: #e0e0ff;
+        }
+        #start-screen h1 {
+            font-size: 42px;
+            margin-bottom: 8px;
+            background: linear-gradient(90deg, #7b5cff, #00d4ff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        #start-screen .subtitle {
+            font-size: 16px;
+            color: #8888cc;
+            margin-bottom: 40px;
+        }
+        #start-screen .instructions {
+            font-size: 14px;
+            color: #9999cc;
+            line-height: 2;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        #start-btn {
+            padding: 14px 48px;
+            font-size: 18px;
+            font-weight: bold;
+            color: #fff;
+            background: linear-gradient(135deg, #5b3cf5, #3b8bff);
+            border: none;
+            border-radius: 30px;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        #start-btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 30px rgba(91,60,245,0.5);
+        }
+        /* Combo display */
+        #combo-display {
+            position: absolute;
+            top: 50px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 22px;
+            font-weight: bold;
+            color: #ffd700;
+            text-shadow: 0 0 15px rgba(255,215,0,0.6);
+            z-index: 10;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        #combo-display.show { opacity: 1; }
+        /* Hint display */
+        #hint-display {
+            position: absolute;
+            bottom: 80px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 14px;
+            color: #ff9944;
+            z-index: 10;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        #hint-display.show { opacity: 1; }
+    </style>
+</head>
+<body>
+    <div id="game-container">
+        <div id="hud">
+            <div class="stat">📍 关卡 <span class="stat-value" id="hud-level">1</span></div>
+            <div class="stat">💀 深渊 <span class="stat-value" id="hud-abyss">0</span>/3</div>
+            <div class="stat">⭐ 连击 <span class="stat-value" id="hud-combo">0</span></div>
+            <div class="stat">📏 深度 <span class="stat-value" id="hud-depth">0</span></div>
+        </div>
+        <div id="combo-display"></div>
+        <div id="message"></div>
+        <div id="hint-display"></div>
+        <div id="power-label">按住 空格/点击 蓄力，松开跳跃</div>
+        <div id="power-bar-wrap">
+            <div id="power-bar"></div>
+        </div>
+
+        <div id="start-screen">
+            <h1>🌊 深渊跳跃</h1>
+            <div class="subtitle">SCAMPER · Substitute 替换训练</div>
+            <div class="instructions">
+                🎯 控制跳跃力度，精确着陆平台<br>
+                ❌ 失误会加深深渊，难度递增<br>
+                ⭐ 连续正确跳跃触发特效<br>
+                💡 连续失误自动提示正确力度<br>
+                🌀 掉入深渊3次 → 自动传送到下一关
+            </div>
+            <button id="start-btn">开始游戏</button>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js"></script>
+    <script src="game.js"></script>
+</body>
+</html>
